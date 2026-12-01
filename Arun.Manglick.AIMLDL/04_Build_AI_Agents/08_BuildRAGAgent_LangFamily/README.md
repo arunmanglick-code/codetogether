@@ -49,6 +49,107 @@ graph TD
 | KB → Web | `router → retrieve → kb_grader(weak) → web_search → web_grader(good) → web_answer → END` | KB evidence insufficient; web search provides the answer |
 | Fallback | `... → web_grader(weak) → fallback → END` | Neither KB nor web produced sufficient evidence |
 
+## Agentic RAG — End-to-End Orchestration
+
+![Agentic RAG end-to-end orchestration](utils/orchestration/agentic_rag_orchestration.svg)
+
+The diagram is also available as a [PNG](utils/orchestration/agentic_rag_orchestration.png). See the [orchestration README](utils/orchestration/README.md) for the full analysis.
+
+### 1. How the agents talk to each other
+
+They don't. No node calls another node, and none sends a message to another. The only channel is the shared `AgentState` (`graph/state.py`). Each node reads the fields it needs and returns a **partial dict**, which LangGraph merges back into state. Three small pure functions in `graph/workflow.py` then read that state and pick the next edge.
+
+That gives three properties worth keeping:
+
+- **Every hand-off is inspectable.** `kb_grade`, `web_grade` and `route` are typed Pydantic fields, so a trace shows exactly why the graph went where it did.
+- **Routing is deterministic code, not an LLM call.** The LLM only produces *signals* (a route label, a 0–1 grade). The thresholds (`0.60` KB, `0.50` web) and the branching are plain Python.
+- **Degradation is built into the data.** An empty or failed step does not raise; it writes a `weak` grade, and the gate sends the request down the next-safest path.
+
+### 2. Graph topology (editable)
+
+```mermaid
+flowchart LR
+    S([START]) --> R["router<br/><i>LLM · json_schema</i><br/>writes: route"]
+
+    R -- "route = direct" --> D["direct_response<br/><i>LLM</i><br/>conf 0.70 · no sources"]
+    R -- "route = kb" --> RT["retrieve<br/><i>embed query + Pinecone top-5</i><br/>writes: retrieved_docs"]
+    R -. "unexpected value<br/>(unreachable)" .-> FB
+
+    RT --> KG["kb_grader<br/><i>LLM · json_schema</i><br/>writes: kb_grade"]
+    KG --> G1{"KB gate<br/>decision = good<br/>AND score ≥ 0.60"}
+    G1 -- good --> KA["kb_answer<br/><i>LLM · cites [chunk_id]</i>"]
+    G1 -- weak --> WS["web_search<br/><i>Tavily · advanced · 5</i><br/>writes: web_results"]
+
+    WS --> WG["web_grader<br/><i>LLM · json_schema</i><br/>writes: web_grade"]
+    WG --> G2{"web gate<br/>decision = good<br/>AND score ≥ 0.50"}
+    G2 -- good --> WA["web_answer<br/><i>LLM · cites [url]</i>"]
+    G2 -- weak --> FB["fallback<br/><i>deterministic · 0 LLM calls</i><br/>conf 0.00"]
+
+    KA <-. "validate_citations<br/>calculate_confidence" .-> GR[["grounding.py"]]
+    WA <-. "validate_citations<br/>calculate_confidence" .-> GR
+
+    D --> E([END])
+    KA --> E
+    WA --> E
+    FB --> E
+
+    classDef llm fill:#1a2040,stroke:#818cf8,color:#e6edf7
+    classDef ret fill:#0d2a2e,stroke:#2dd4bf,color:#e6edf7
+    classDef web fill:#2b2410,stroke:#fbbf24,color:#e6edf7
+    classDef gen fill:#0f2a22,stroke:#34d399,color:#e6edf7
+    classDef dir fill:#0e2433,stroke:#38bdf8,color:#e6edf7
+    classDef bad fill:#2d1517,stroke:#f87171,color:#e6edf7
+    classDef gate fill:#241a3a,stroke:#c084fc,color:#e6edf7
+    class R,KG,WG llm
+    class RT ret
+    class WS web
+    class KA,WA gen
+    class D dir
+    class FB bad
+    class G1,G2 gate
+```
+
+### 3. One request, in time order (worst case: KB misses, web succeeds)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as Client (UI / HTTP)
+    participant A as FastAPI gateway
+    participant G as LangGraph
+    participant L as LLM (Claude)
+    participant E as Embedding model
+    participant P as Pinecone
+    participant T as Tavily
+    participant S as AgentState
+
+    C->>A: POST /api/ask/stream {question}
+    A->>A: validate (≤2000 chars), build_graph(), 60 s budget
+    A->>G: graph.stream({question}) in worker thread
+    G->>S: question
+    G->>L: router — classify (json_schema)
+    L-->>S: route = "kb"
+    A-->>C: SSE node_complete(router)
+    G->>E: embed_query(question)
+    G->>P: query(vector, top_k=5)
+    P-->>S: retrieved_docs[5]
+    A-->>C: SSE node_complete(retrieve)
+    G->>L: kb_grader — relevance of evidence
+    L-->>S: kb_grade {score 0.41, weak}
+    Note over G,S: KB gate reads kb_grade → weak → escalate
+    G->>T: search(question, advanced, 5)
+    T-->>S: web_results[5]
+    G->>L: web_grader — relevance, trust, recency
+    L-->>S: web_grade {score 0.78, good}
+    Note over G,S: web gate reads web_grade → good
+    G->>L: web_answer — answer using ONLY results, cite [url]
+    L-->>G: text
+    G->>G: validate_citations + calculate_confidence
+    G->>S: answer{sources, confidence, source_type="web"}
+    A-->>C: SSE node_complete(web_answer)
+    A-->>C: SSE answer {AnswerResponse}
+```
+
 ## Features
 
 - **Evidence-routing workflow** — Router classifies questions as `direct` or `kb`; weak KB evidence triggers automatic web search fallback
