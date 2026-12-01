@@ -1,0 +1,18 @@
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+*.pyc
+.git/
+.gitignore
+tests/
+notebooks/
+evaluation/
+utils/
+docker/
+# The CA bundle is COPYed into the image, so it must stay in the build context.
+# It is a public certificate, not a secret.
+!docker/corporate-ca.crt
+*.md
+.claude/

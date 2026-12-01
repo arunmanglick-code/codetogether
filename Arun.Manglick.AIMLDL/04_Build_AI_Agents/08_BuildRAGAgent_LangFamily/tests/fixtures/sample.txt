@@ -1,0 +1,7 @@
+This is a sample text document for testing the ingestion pipeline.
+
+It contains multiple lines of text that can be used to verify
+document loading, chunking, and embedding operations.
+
+The Agentic RAG platform supports five document formats:
+PDF, DOCX, TXT, Markdown, and HTML.

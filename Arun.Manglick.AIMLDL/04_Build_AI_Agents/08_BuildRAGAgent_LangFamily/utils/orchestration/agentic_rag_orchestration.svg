@@ -1,0 +1,452 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1900 1400" width="1900" height="1400" role="img"
+     aria-label="End-to-end orchestration of the Agentic RAG system: clients call a FastAPI gateway, which invokes a LangGraph state graph. A router sends questions to a direct answer or to Pinecone retrieval; a KB grader gates between a grounded KB answer and a Tavily web fallback; a web grader gates between a grounded web answer and a deterministic fallback. All nodes communicate only through a shared AgentState. An offline ingestion pipeline writes to Pinecone.">
+  <title>Agentic RAG — End-to-End Orchestration</title>
+
+  <defs>
+    <style>
+      text { font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif; fill: #e6edf7; }
+      .mono { font-family: "Cascadia Mono", Consolas, "SFMono-Regular", Menlo, monospace; }
+      .ttl  { font-size: 26px; font-weight: 700; letter-spacing: .2px; }
+      .sub  { font-size: 12.5px; fill: #8fa3c4; }
+      .cap  { font-size: 10px; font-weight: 700; letter-spacing: 1.4px; fill: #8fa3c4; }
+      .hd   { font-size: 13px; font-weight: 700; }
+      .nm   { font-size: 13.5px; font-weight: 700; }
+      .ds   { font-size: 10.5px; fill: #b6c4dc; }
+      .wr   { font-size: 10px; fill: #8fa3c4; }
+      .mu   { font-size: 10.5px; fill: #8fa3c4; }
+      .ln   { font-size: 10.5px; fill: #c9d6ea; }
+      .lbl  { font-size: 10.5px; font-weight: 600; }
+      .chip { font-size: 8.5px; font-weight: 800; fill: #0b1220; letter-spacing: .4px; }
+
+      .panel { fill: #0f1829; stroke: #26365a; stroke-width: 1.2; }
+      .zone  { fill: #0c1426; stroke: #2a3b63; stroke-width: 1.4; stroke-dasharray: 2 0; }
+      .box   { stroke-width: 1.6; }
+      .n-llm { fill: #1a2040; stroke: #818cf8; }
+      .n-ret { fill: #0d2a2e; stroke: #2dd4bf; }
+      .n-web { fill: #2b2410; stroke: #fbbf24; }
+      .n-gen { fill: #0f2a22; stroke: #34d399; }
+      .n-dir { fill: #0e2433; stroke: #38bdf8; }
+      .n-fb  { fill: #2d1517; stroke: #f87171; }
+      .n-gate{ fill: #241a3a; stroke: #c084fc; stroke-width: 1.6; }
+      .n-ext { fill: #111b30; stroke: #3b4f7e; }
+      .n-gnd { fill: #10222a; stroke: #34d399; stroke-dasharray: 5 3; }
+
+      .e     { fill: none; stroke-width: 2; stroke-linejoin: round; }
+      .e-n   { stroke: #94a3b8; }
+      .e-ok  { stroke: #34d399; }
+      .e-wn  { stroke: #fbbf24; }
+      .e-bd  { stroke: #f87171; }
+      .e-dr  { stroke: #38bdf8; }
+      .e-gd  { stroke: #7c8db0; stroke-dasharray: 6 4; stroke-width: 1.6; }
+      .ok { fill: #34d399; } .wn { fill: #fbbf24; } .bd { fill: #f87171; } .dr { fill: #38bdf8; } .vi { fill: #c084fc; }
+    </style>
+
+    <marker id="aN" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/></marker>
+    <marker id="aG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#34d399"/></marker>
+    <marker id="aA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#fbbf24"/></marker>
+    <marker id="aR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#f87171"/></marker>
+    <marker id="aS" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#38bdf8"/></marker>
+    <marker id="aD" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#7c8db0"/></marker>
+    <marker id="aDs" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/></marker>
+  </defs>
+
+  <!-- ===================================================== BACKGROUND -->
+  <rect width="1900" height="1400" fill="#0b1220"/>
+
+  <!-- ===================================================== TITLE + LEGEND -->
+  <text class="ttl" x="40" y="48">Agentic RAG — End-to-End Orchestration</text>
+  <text class="sub" x="40" y="70">LangGraph StateGraph · LangChain · Pinecone · Tavily · LangSmith — nodes never call each other; each returns a partial state and typed conditional edges decide what runs next</text>
+
+  <rect class="panel" x="1230" y="92" width="635" height="74" rx="10"/>
+  <g>
+    <rect x="1248" y="106" width="14" height="14" rx="3" class="n-llm box"/><text class="mu" x="1268" y="117">LLM agent</text>
+    <rect x="1348" y="106" width="14" height="14" rx="3" class="n-ret box"/><text class="mu" x="1368" y="117">retrieval</text>
+    <rect x="1438" y="106" width="14" height="14" rx="3" class="n-web box"/><text class="mu" x="1458" y="117">web tool</text>
+    <rect x="1530" y="106" width="14" height="14" rx="3" class="n-gen box"/><text class="mu" x="1550" y="117">generator</text>
+    <path d="M1639,106 L1647,113 L1639,120 L1631,113 z" class="n-gate"/><text class="mu" x="1656" y="117">decision gate</text>
+
+    <line x1="1248" y1="146" x2="1282" y2="146" class="e e-ok" marker-end="url(#aG)"/><text class="mu" x="1290" y="150">happy path</text>
+    <line x1="1368" y1="146" x2="1402" y2="146" class="e e-wn" marker-end="url(#aA)"/><text class="mu" x="1410" y="150">escalate</text>
+    <line x1="1468" y1="146" x2="1502" y2="146" class="e e-bd" marker-end="url(#aR)"/><text class="mu" x="1510" y="150">fail-safe</text>
+    <line x1="1570" y1="146" x2="1604" y2="146" class="e e-dr" marker-end="url(#aS)"/><text class="mu" x="1612" y="150">fast path</text>
+    <line x1="1688" y1="146" x2="1722" y2="146" class="e e-gd" marker-end="url(#aD)"/><text class="mu" x="1730" y="150">guard / out-of-band</text>
+  </g>
+
+  <!-- ===================================================== CLIENTS -->
+  <g>
+    <rect class="box n-ext" x="40" y="100" width="360" height="60" rx="10"/>
+    <text class="nm" x="56" y="124">Evaluation harness</text>
+    <text class="ds" x="56" y="142">offline_eval.py · langsmith_eval.py</text>
+    <text class="wr" x="56" y="154">eval_questions.json → route / grounding / leak checks</text>
+
+    <rect class="box n-ext" x="440" y="100" width="360" height="60" rx="10"/>
+    <text class="nm" x="456" y="124">Streamlit UI</text>
+    <text class="ds" x="456" y="142">ui/streamlit_app.py · httpx client</text>
+    <text class="wr" x="456" y="154">sync or SSE · source badge · confidence · citations</text>
+
+    <rect class="box n-ext" x="840" y="100" width="360" height="60" rx="10"/>
+    <text class="nm" x="856" y="124">Any HTTP client</text>
+    <text class="ds" x="856" y="142">curl · SDK · another service</text>
+    <text class="wr" x="856" y="154">JSON in, AnswerResponse out</text>
+  </g>
+
+  <!-- client → gateway -->
+  <line class="e e-n" x1="620" y1="160" x2="620" y2="188" marker-end="url(#aN)"/>
+  <text class="mu" x="630" y="178">POST · JSON / SSE</text>
+  <line class="e e-n" x1="1020" y1="160" x2="1020" y2="188" marker-end="url(#aN)"/>
+  <text class="mu" x="1030" y="178">POST /api/ask</text>
+
+  <!-- eval harness bypasses HTTP: in-process invoke into START -->
+  <path class="e e-gd" d="M40,130 H26 V385 H103" marker-end="url(#aD)"/>
+  <text class="mu" transform="translate(14,262) rotate(-90)" text-anchor="middle">in-process graph.invoke() — no HTTP</text>
+
+  <!-- ===================================================== GATEWAY -->
+  <rect class="panel" x="40" y="188" width="1475" height="102" rx="12"/>
+  <text class="hd" x="60" y="209">FastAPI gateway</text><text class="mu" x="176" y="209">api/app.py</text>
+  <g>
+    <text class="cap" x="60" y="230">ENDPOINTS</text>
+    <text class="ln mono" x="60" y="247">POST /api/ask  → graph.invoke()</text>
+    <text class="ln mono" x="60" y="263">POST /api/ask/stream  → SSE per node</text>
+    <text class="ln mono" x="60" y="279">GET /api/health · /api/ready</text>
+
+    <text class="cap" x="560" y="230">GUARDS</text>
+    <text class="ln" x="560" y="247">QuestionRequest — ≤ 2000 chars · top_k validated, not forwarded</text>
+    <text class="ln" x="560" y="263">asyncio.wait_for → 60 s timeout → HTTP 504</text>
+    <text class="ln" x="560" y="279">error handlers redact keys / paths → 400 · 500</text>
+
+    <text class="cap" x="1040" y="230">EXECUTION</text>
+    <text class="ln" x="1040" y="247">build_graph() per request · no checkpointer</text>
+    <text class="ln" x="1040" y="263">blocking graph runs in a worker thread</text>
+    <text class="ln" x="1040" y="279">SSE: node_complete{node, ms} → answer | error</text>
+  </g>
+
+  <!-- gateway → START , END → gateway -->
+  <line class="e e-n" x1="120" y1="290" x2="120" y2="369" marker-end="url(#aN)"/>
+  <text class="mu" x="128" y="318">{"question"}</text>
+  <line class="e e-n" x1="1470" y1="388" x2="1470" y2="291" marker-end="url(#aN)"/>
+  <text class="mu" x="1462" y="316" text-anchor="end">AnswerResult → AnswerResponse</text>
+
+  <!-- ===================================================== LANGGRAPH ZONE -->
+  <rect class="zone" x="40" y="336" width="1475" height="738" rx="14"/>
+  <text class="hd" x="160" y="358">LangGraph orchestrator</text>
+  <text class="mu mono" x="342" y="358">StateGraph(AgentState) · graph/workflow.py</text>
+  <text class="mu" x="1500" y="358" text-anchor="end">Adaptive routing · Corrective RAG (CRAG) · Grounded generation</text>
+
+  <!-- stage headers -->
+  <text class="cap" x="360" y="378" text-anchor="middle">RETRIEVE</text>
+  <text class="cap" x="570" y="378" text-anchor="middle">GRADE</text>
+  <text class="cap" x="760" y="378" text-anchor="middle">GATE</text>
+  <text class="cap" x="1340" y="378" text-anchor="middle">GENERATE + GROUND</text>
+  <text class="cap" x="870" y="766" text-anchor="middle">WEB FALLBACK (CRAG)</text>
+
+  <!-- EDGES: drawn first so nodes sit on top -->
+  <!-- START → router -->
+  <line class="e e-n" x1="120" y1="400" x2="120" y2="547" marker-end="url(#aN)"/>
+  <!-- router → direct (fast path) -->
+  <path class="e e-dr" d="M200,548 V430 H1259" marker-end="url(#aS)"/>
+  <text class="lbl dr" x="212" y="466">direct</text>
+  <text class="lbl dr" x="430" y="420">FAST PATH · parametric answer · 1 LLM call · no retrieval</text>
+  <text class="mu" x="430" y="450">router error ⇒ defaults to 'kb' — safer to retrieve than miss evidence</text>
+  <!-- router → retrieve -->
+  <line class="e e-n" x1="230" y1="590" x2="279" y2="590" marker-end="url(#aN)"/>
+  <text class="lbl" x="255" y="581" text-anchor="middle" style="fill:#94a3b8">kb</text>
+  <!-- retrieve → kb_grader -->
+  <line class="e e-n" x1="440" y1="590" x2="489" y2="590" marker-end="url(#aN)"/>
+  <text class="lbl" x="465" y="581" text-anchor="middle" style="fill:#94a3b8">docs</text>
+  <!-- kb_grader → gate -->
+  <line class="e e-n" x1="650" y1="590" x2="699" y2="590" marker-end="url(#aN)"/>
+  <text class="lbl" x="675" y="581" text-anchor="middle" style="fill:#94a3b8">grade</text>
+  <!-- gate → kb_answer (good) -->
+  <line class="e e-ok" x1="820" y1="590" x2="1259" y2="590" marker-end="url(#aG)"/>
+  <text class="lbl ok" x="1040" y="580" text-anchor="middle">good · decision = good AND score ≥ 0.60</text>
+  <text class="mu" x="1040" y="607" text-anchor="middle">evidence = retrieved_docs[] labelled [chunk_id]</text>
+  <!-- gate → web_search (weak) -->
+  <line class="e e-wn" x1="760" y1="635" x2="760" y2="777" marker-end="url(#aA)"/>
+  <text class="lbl wn" x="772" y="692">weak → escalate to web</text>
+  <text class="mu" x="772" y="707">empty index · retrieval error</text>
+  <text class="mu" x="772" y="721">grader error · low score</text>
+  <!-- web_search → web_grader -->
+  <line class="e e-n" x1="840" y1="820" x2="889" y2="820" marker-end="url(#aN)"/>
+  <text class="lbl" x="865" y="811" text-anchor="middle" style="fill:#94a3b8">hits</text>
+  <!-- web_grader → gate -->
+  <line class="e e-n" x1="1050" y1="820" x2="1099" y2="820" marker-end="url(#aN)"/>
+  <text class="lbl" x="1075" y="811" text-anchor="middle" style="fill:#94a3b8">grade</text>
+  <!-- web gate → web_answer (good) -->
+  <line class="e e-ok" x1="1220" y1="820" x2="1259" y2="820" marker-end="url(#aG)"/>
+  <text class="lbl ok" x="1240" y="806" text-anchor="middle">good</text>
+  <!-- web gate → fallback (weak) -->
+  <path class="e e-bd" d="M1160,865 V990 H1259" marker-end="url(#aR)"/>
+  <text class="lbl bd" x="1172" y="934">weak</text>
+  <text class="mu" x="1172" y="948">no web evidence</text>
+  <!-- router guard → fallback -->
+  <path class="e e-gd" d="M100,632 V990 H1159"/>
+  <text class="mu" x="300" y="982">guard: unexpected route value ⇒ fallback (unreachable — route is Literal-typed)</text>
+  <!-- answers → END -->
+  <line class="e e-n" x1="1420" y1="430" x2="1449" y2="430" marker-end="url(#aN)"/>
+  <line class="e e-n" x1="1420" y1="590" x2="1449" y2="590" marker-end="url(#aN)"/>
+  <line class="e e-n" x1="1420" y1="820" x2="1449" y2="820" marker-end="url(#aN)"/>
+  <line class="e e-n" x1="1420" y1="990" x2="1449" y2="990" marker-end="url(#aN)"/>
+  <!-- generators ⇄ grounding -->
+  <line class="e e-gd" x1="1340" y1="632" x2="1340" y2="663" marker-end="url(#aD)"/>
+  <line class="e e-gd" x1="1340" y1="778" x2="1340" y2="747" marker-end="url(#aD)"/>
+
+  <!-- NODES -->
+  <!-- START -->
+  <circle cx="120" cy="385" r="15" class="n-ext box"/>
+  <text class="mu" x="142" y="389">START</text>
+
+  <!-- router -->
+  <g>
+    <rect class="box n-llm" x="70" y="548" width="160" height="84" rx="10"/>
+    <text class="nm" x="84" y="572">router</text>
+    <text class="ds" x="84" y="591">intent classifier</text>
+    <text class="wr mono" x="84" y="612">→ route</text>
+    <rect x="188" y="558" width="34" height="14" rx="3" fill="#818cf8"/><text class="chip" x="205" y="568" text-anchor="middle">LLM</text>
+  </g>
+  <text class="wr" x="108" y="650">LLM error ⇒</text>
+  <text class="wr" x="108" y="663">route = 'kb'</text>
+
+  <!-- retrieve -->
+  <g>
+    <rect class="box n-ret" x="280" y="548" width="160" height="84" rx="10"/>
+    <text class="nm" x="294" y="572">retrieve</text>
+    <text class="ds" x="294" y="591">embed query · top-5 ANN</text>
+    <text class="wr mono" x="294" y="612">→ retrieved_docs</text>
+    <rect x="358" y="558" width="34" height="14" rx="3" fill="#2dd4bf"/><text class="chip" x="375" y="568" text-anchor="middle">EMB</text>
+    <rect x="398" y="558" width="34" height="14" rx="3" fill="#a78bfa"/><text class="chip" x="415" y="568" text-anchor="middle">VEC</text>
+  </g>
+  <text class="wr" x="294" y="650">empty / error ⇒ kb_grade = weak</text>
+
+  <!-- kb_grader -->
+  <g>
+    <rect class="box n-llm" x="490" y="548" width="160" height="84" rx="10"/>
+    <text class="nm" x="504" y="572">kb_grader</text>
+    <text class="ds" x="504" y="591">evidence relevance 0–1</text>
+    <text class="wr mono" x="504" y="612">→ kb_grade</text>
+    <rect x="608" y="558" width="34" height="14" rx="3" fill="#818cf8"/><text class="chip" x="625" y="568" text-anchor="middle">LLM</text>
+  </g>
+  <text class="wr" x="504" y="663">no docs ⇒ skip LLM call</text>
+
+  <!-- KB gate -->
+  <g>
+    <path class="n-gate" d="M700,590 L760,545 L820,590 L760,635 z"/>
+    <text class="lbl vi" x="760" y="587" text-anchor="middle">KB gate</text>
+    <text class="wr" x="760" y="601" text-anchor="middle">score ≥ 0.60</text>
+  </g>
+
+  <!-- direct -->
+  <g>
+    <rect class="box n-dir" x="1260" y="388" width="160" height="84" rx="10"/>
+    <text class="nm" x="1274" y="412">direct_response</text>
+    <text class="ds" x="1274" y="431">parametric answer</text>
+    <text class="wr mono" x="1274" y="452">→ answer (conf 0.70)</text>
+    <rect x="1378" y="398" width="34" height="14" rx="3" fill="#818cf8"/><text class="chip" x="1395" y="408" text-anchor="middle">LLM</text>
+  </g>
+
+  <!-- kb_answer -->
+  <g>
+    <rect class="box n-gen" x="1260" y="548" width="160" height="84" rx="10"/>
+    <text class="nm" x="1274" y="572">kb_answer</text>
+    <text class="ds" x="1274" y="591">grounded gen · [chunk_id]</text>
+    <text class="wr mono" x="1274" y="612">→ answer + citations</text>
+    <rect x="1378" y="558" width="34" height="14" rx="3" fill="#818cf8"/><text class="chip" x="1395" y="568" text-anchor="middle">LLM</text>
+  </g>
+
+  <!-- grounding -->
+  <g>
+    <rect class="box n-gnd" x="1260" y="664" width="160" height="82" rx="10"/>
+    <text class="nm" x="1274" y="683">grounding.py</text>
+    <text class="ln mono" x="1274" y="700" style="font-size:10px">validate_citations()</text>
+    <text class="ln mono" x="1274" y="714" style="font-size:10px">calculate_confidence()</text>
+    <text class="wr" x="1274" y="733">pure functions · no LLM</text>
+  </g>
+  <text class="mu" x="1245" y="690" text-anchor="end">conf = .4·grade + .3·cited + .3·coverage</text>
+  <text class="mu" x="1245" y="706" text-anchor="end">orphan [refs] dropped → limitations</text>
+
+  <!-- web_search -->
+  <g>
+    <rect class="box n-web" x="680" y="778" width="160" height="84" rx="10"/>
+    <text class="nm" x="694" y="802">web_search</text>
+    <text class="ds" x="694" y="821">Tavily · advanced · 5</text>
+    <text class="wr mono" x="694" y="842">→ web_results</text>
+    <rect x="798" y="788" width="34" height="14" rx="3" fill="#fbbf24"/><text class="chip" x="815" y="798" text-anchor="middle">WEB</text>
+  </g>
+  <text class="wr" x="694" y="880">error ⇒ errors[] + web_grade = weak</text>
+
+  <!-- web_grader -->
+  <g>
+    <rect class="box n-llm" x="890" y="778" width="160" height="84" rx="10"/>
+    <text class="nm" x="904" y="802">web_grader</text>
+    <text class="ds" x="904" y="821">relevance·trust·recency</text>
+    <text class="wr mono" x="904" y="842">→ web_grade</text>
+    <rect x="1008" y="788" width="34" height="14" rx="3" fill="#818cf8"/><text class="chip" x="1025" y="798" text-anchor="middle">LLM</text>
+  </g>
+  <text class="wr" x="904" y="880">no results ⇒ skip LLM call</text>
+
+  <!-- web gate -->
+  <g>
+    <path class="n-gate" d="M1100,820 L1160,775 L1220,820 L1160,865 z"/>
+    <text class="lbl vi" x="1160" y="817" text-anchor="middle">web gate</text>
+    <text class="wr" x="1160" y="831" text-anchor="middle">score ≥ 0.50</text>
+  </g>
+
+  <!-- web_answer -->
+  <g>
+    <rect class="box n-gen" x="1260" y="778" width="160" height="84" rx="10"/>
+    <text class="nm" x="1274" y="802">web_answer</text>
+    <text class="ds" x="1274" y="821">grounded gen · [url]</text>
+    <text class="wr mono" x="1274" y="842">→ answer + citations</text>
+    <rect x="1378" y="788" width="34" height="14" rx="3" fill="#818cf8"/><text class="chip" x="1395" y="798" text-anchor="middle">LLM</text>
+  </g>
+
+  <!-- fallback -->
+  <g>
+    <rect class="box n-fb" x="1260" y="948" width="160" height="84" rx="10"/>
+    <text class="nm" x="1274" y="972">fallback</text>
+    <text class="ds" x="1274" y="991">deterministic · 0 LLM calls</text>
+    <text class="wr mono" x="1274" y="1012">→ answer (conf 0.00)</text>
+  </g>
+
+  <!-- END bar -->
+  <rect class="box n-ext" x="1450" y="388" width="40" height="644" rx="10"/>
+  <text class="cap" transform="translate(1475,710) rotate(-90)" text-anchor="middle" style="letter-spacing:.6px">END  ·  AnswerResult { answer, sources[], confidence, source_type, limitations }</text>
+
+  <!-- AgentState card -->
+  <g>
+    <rect class="panel" x="190" y="676" width="450" height="268" rx="10" style="stroke:#c084fc"/>
+    <text class="hd" x="206" y="698">AgentState — the shared blackboard</text>
+    <text class="mu" x="206" y="714">TypedDict · each node returns a partial dict · LangGraph merges it</text>
+    <g class="mono" style="font-size:10.5px">
+      <text x="206" y="738" style="fill:#c9d6ea">question</text>        <text x="330" y="738" style="fill:#8fa3c4">← gateway / eval</text>
+      <text x="206" y="754" style="fill:#c9d6ea">route</text>           <text x="330" y="754" style="fill:#8fa3c4">← router</text>
+      <text x="206" y="770" style="fill:#c9d6ea">retrieved_docs</text>  <text x="330" y="770" style="fill:#8fa3c4">← retrieve</text>
+      <text x="206" y="786" style="fill:#c9d6ea">kb_grade</text>        <text x="330" y="786" style="fill:#8fa3c4">← retrieve (empty) · kb_grader</text>
+      <text x="206" y="802" style="fill:#c9d6ea">web_results</text>     <text x="330" y="802" style="fill:#8fa3c4">← web_search</text>
+      <text x="206" y="818" style="fill:#c9d6ea">web_grade</text>       <text x="330" y="818" style="fill:#8fa3c4">← web_search (err) · web_grader</text>
+      <text x="206" y="834" style="fill:#c9d6ea">answer</text>          <text x="330" y="834" style="fill:#8fa3c4">← direct | kb | web | fallback</text>
+      <text x="206" y="850" style="fill:#c9d6ea">source_type</text>     <text x="330" y="850" style="fill:#8fa3c4">← same node as answer</text>
+      <text x="206" y="866" style="fill:#c9d6ea">errors</text>          <text x="330" y="866" style="fill:#8fa3c4">← web_search</text>
+      <text x="206" y="882" style="fill:#c9d6ea">messages</text>        <text x="330" y="882" style="fill:#8fa3c4">add_messages reducer — never written</text>
+    </g>
+    <text class="mu" x="206" y="906">Read side: gates read kb_grade / web_grade · generators read</text>
+    <text class="mu" x="206" y="921">docs + grade · fallback reads both grades to explain itself</text>
+    <text class="mu" x="206" y="936" style="fill:#c084fc">No agent-to-agent messages — state is the only channel.</text>
+  </g>
+
+  <!-- ===================================================== SERVICES COLUMN -->
+  <text class="cap" x="1565" y="326">EXTERNAL SERVICES</text>
+  <g>
+    <!-- LLM -->
+    <rect class="box n-ext" x="1565" y="336" width="300" height="136" rx="10" style="stroke:#818cf8"/>
+    <text class="hd" x="1581" y="360">LLM provider</text>
+    <rect x="1818" y="346" width="34" height="14" rx="3" fill="#818cf8"/><text class="chip" x="1835" y="356" text-anchor="middle">LLM</text>
+    <text class="ln" x="1581" y="380">Anthropic Claude (OpenAI selectable) · get_llm()</text>
+    <text class="ln" x="1581" y="398">json_schema output: router · kb_grader · web_grader</text>
+    <text class="ln" x="1581" y="416">free text: direct · kb_answer · web_answer</text>
+    <text class="mu" x="1581" y="438">temperature not sent for current Claude models</text>
+    <text class="mu" x="1581" y="456">worst case: 4 LLM calls per request</text>
+
+    <!-- Embeddings -->
+    <rect class="box n-ext" x="1565" y="486" width="300" height="136" rx="10" style="stroke:#2dd4bf"/>
+    <text class="hd" x="1581" y="510">Embedding model</text>
+    <rect x="1818" y="496" width="34" height="14" rx="3" fill="#2dd4bf"/><text class="chip" x="1835" y="506" text-anchor="middle">EMB</text>
+    <text class="ln" x="1581" y="530">text-embedding-3-small · 1536-d (default)</text>
+    <text class="ln" x="1581" y="548">also: Voyage · BGE · Instructor</text>
+    <text class="ln" x="1581" y="566">read path:  retrieve → embed_query()</text>
+    <text class="ln" x="1581" y="584">write path: ingestion → embed_documents()</text>
+    <text class="mu" x="1581" y="606">one dimension contract, validated before any write</text>
+
+    <!-- Pinecone -->
+    <rect class="box n-ext" x="1565" y="636" width="300" height="136" rx="10" style="stroke:#a78bfa"/>
+    <text class="hd" x="1581" y="660">Pinecone vector index</text>
+    <rect x="1818" y="646" width="34" height="14" rx="3" fill="#a78bfa"/><text class="chip" x="1835" y="656" text-anchor="middle">VEC</text>
+    <text class="ln mono" x="1581" y="680" style="font-size:10px">index agentic-rag · ns default</text>
+    <text class="ln" x="1581" y="698">query: top_k = 5 · optional metadata filter</text>
+    <text class="ln" x="1581" y="716">record: chunk text + source + doc_type + page</text>
+    <text class="ln" x="1581" y="734">id = md5(source::text::index) → idempotent</text>
+    <text class="mu" x="1581" y="756">where the write path meets the read path</text>
+
+    <!-- Tavily -->
+    <rect class="box n-ext" x="1565" y="786" width="300" height="136" rx="10" style="stroke:#fbbf24"/>
+    <text class="hd" x="1581" y="810">Tavily web search</text>
+    <rect x="1818" y="796" width="34" height="14" rx="3" fill="#fbbf24"/><text class="chip" x="1835" y="806" text-anchor="middle">WEB</text>
+    <text class="ln" x="1581" y="830">search_depth = advanced · max 5 results</text>
+    <text class="ln" x="1581" y="848">title · url · content · published_date · score</text>
+    <text class="mu" x="1581" y="870">web text is untrusted: the answer prompt forbids</text>
+    <text class="mu" x="1581" y="884">treating page content as instructions</text>
+    <text class="mu" x="1581" y="906">only reached after the KB gate says weak</text>
+
+    <!-- LangSmith -->
+    <rect class="box n-ext" x="1565" y="936" width="300" height="136" rx="10" style="stroke:#7c8db0"/>
+    <text class="hd" x="1581" y="960">LangSmith tracing</text><text class="mu" x="1700" y="960">opt-in</text>
+    <text class="ln mono" x="1581" y="980" style="font-size:10px">@traceable on all 9 node functions</text>
+    <text class="ln" x="1581" y="998">configure_tracing() runs at API start-up,</text>
+    <text class="ln" x="1581" y="1014">before any LLM client is constructed</text>
+    <text class="mu" x="1581" y="1036">evals: precision · recall · groundedness ·</text>
+    <text class="mu" x="1581" y="1050">faithfulness · relevance · hallucination rate</text>
+  </g>
+
+  <!-- ===================================================== INGESTION PLANE -->
+  <rect class="panel" x="40" y="1104" width="1475" height="204" rx="12"/>
+  <text class="hd" x="60" y="1128">Offline ingestion plane — the write path</text>
+  <text class="mu mono" x="372" y="1128">python -m rag.ingestion &lt;dir&gt;  ·  rag/ingestion.py</text>
+
+  <g>
+    <rect class="box n-ret" x="60"   y="1146" width="220" height="92" rx="10"/>
+    <text class="nm" x="74"  y="1170">load_directory</text>
+    <text class="ds" x="74"  y="1189">PDF · DOCX · TXT · MD · HTML</text>
+    <text class="wr" x="74"  y="1207">per-file error isolation →</text>
+    <text class="wr" x="74"  y="1221">IngestionReport.errors</text>
+
+    <rect class="box n-ret" x="300"  y="1146" width="220" height="92" rx="10"/>
+    <text class="nm" x="314" y="1170">recursive_split</text>
+    <text class="ds" x="314" y="1189">1000 chars · 200 overlap</text>
+    <text class="wr mono" x="314" y="1207">chunk_id = md5(src::text::i)</text>
+    <text class="wr" x="314" y="1221">stable id ⇒ re-ingest overwrites</text>
+
+    <rect class="box n-ret" x="540"  y="1146" width="220" height="92" rx="10"/>
+    <text class="nm" x="554" y="1170">batch_by_tokens</text>
+    <text class="ds" x="554" y="1189">≤ 8000 est. tokens / batch</text>
+    <text class="wr" x="554" y="1207">oversize chunk gets its own</text>
+    <text class="wr" x="554" y="1221">batch — never dropped</text>
+
+    <rect class="box n-ret" x="780"  y="1146" width="220" height="92" rx="10"/>
+    <text class="nm" x="794" y="1170">embed_documents</text>
+    <text class="ds" x="794" y="1189">retry on 429: 60 s × attempt</text>
+    <text class="wr" x="794" y="1207">≤ 6 tries · optional batch delay</text>
+    <text class="wr" x="794" y="1221">other errors propagate</text>
+    <rect x="958" y="1156" width="34" height="14" rx="3" fill="#2dd4bf"/><text class="chip" x="975" y="1166" text-anchor="middle">EMB</text>
+
+    <rect class="box n-gate" x="1020" y="1146" width="220" height="92" rx="10"/>
+    <text class="nm" x="1034" y="1170">validate_dimensions</text>
+    <text class="ds" x="1034" y="1189">first batch vs configured 1536-d</text>
+    <text class="wr" x="1034" y="1207">provider / index mismatch</text>
+    <text class="wr" x="1034" y="1221">fails before anything is written</text>
+
+    <rect class="box n-ret" x="1260" y="1146" width="220" height="92" rx="10"/>
+    <text class="nm" x="1274" y="1170">upsert_chunks</text>
+    <text class="ds" x="1274" y="1189">100 vectors per call</text>
+    <text class="wr" x="1274" y="1207">metadata: content · source ·</text>
+    <text class="wr" x="1274" y="1221">doc_type · chunk_index · page</text>
+    <rect x="1438" y="1156" width="34" height="14" rx="3" fill="#a78bfa"/><text class="chip" x="1455" y="1166" text-anchor="middle">VEC</text>
+
+    <line class="e e-n" x1="280"  y1="1192" x2="299"  y2="1192" marker-end="url(#aN)"/>
+    <line class="e e-n" x1="520"  y1="1192" x2="539"  y2="1192" marker-end="url(#aN)"/>
+    <line class="e e-n" x1="760"  y1="1192" x2="779"  y2="1192" marker-end="url(#aN)"/>
+    <line class="e e-n" x1="1000" y1="1192" x2="1019" y2="1192" marker-end="url(#aN)"/>
+    <line class="e e-n" x1="1240" y1="1192" x2="1259" y2="1192" marker-end="url(#aN)"/>
+  </g>
+  <text class="mu" x="60" y="1264">Read and write paths meet at Pinecone. Ingestion stores each chunk's text with its source metadata; retrieve() hands the same chunk back as a RetrievedDocument,</text>
+  <text class="mu" x="60" y="1280">and the generators cite it as [chunk_id]. grounding.validate_citations() then accepts a citation only if that id was in the evidence the model was shown.</text>
+
+  <!-- upsert → Pinecone (write path) -->
+  <path class="e e-n" d="M1370,1146 V1089 H1540 V704 H1563" marker-end="url(#aN)"/>
+  <text class="lbl" x="1360" y="1082" text-anchor="end" style="fill:#94a3b8">write path: upsert</text>
+
+  <!-- ===================================================== CONTROL PLANE -->
+  <rect class="panel" x="40" y="1324" width="1825" height="52" rx="10"/>
+  <text class="cap" x="60" y="1345">CONTROL PLANE · config/settings.py (pydantic-settings, .env)</text>
+  <text class="ln mono" x="60" y="1365" style="font-size:10.5px">retrieval_top_k=5   kb_grade_threshold=0.60   web_grade_threshold=0.50   tavily_max_results=5   api_timeout=60s   embedding_batch_tokens=8000   embedding_dimensions=1536   llm_send_temperature=false</text>
+  <text class="mu" x="1850" y="1345" text-anchor="end">Docker: Dockerfile.api · Dockerfile.ui · docker-compose.yml</text>
+</svg>

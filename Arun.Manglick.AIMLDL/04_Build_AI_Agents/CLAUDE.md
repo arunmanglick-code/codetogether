@@ -59,6 +59,10 @@ uv run python tests/test_full_pipeline.py
 - **API keys** go in `.env` files per project — never commit them
 - **LangSmith tracing** is opt-in via `LANGSMITH_TRACING=true` in `.env`
 
+## Decision Logging (Project 08)
+
+All architectural and design decisions for `08_BuildRAGAgent_LangFamily` are logged as numbered markdown files in `08_BuildRAGAgent_LangFamily/utils/decisions/` (e.g., `D01-short-title.md`). Create a new record whenever a meaningful choice is made — framework selection, state design, tool integration approach, etc.
+
 ## Key Design Decisions
 
 - `@traceable` decorators go on agent node functions and ReAct helpers, NOT on `@tool` functions (LangChain auto-traces tools when LangSmith is enabled)

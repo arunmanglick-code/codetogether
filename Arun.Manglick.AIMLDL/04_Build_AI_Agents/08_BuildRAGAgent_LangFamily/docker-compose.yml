@@ -1,0 +1,45 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.api
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      # The host routes Anthropic traffic through a local proxy that supplies
+      # real credentials. Inside a container 127.0.0.1 is the container itself,
+      # so rewrite the host-only loopback URL to reach the host instead.
+      # Override ANTHROPIC_BASE_URL in .env if you use a direct API key.
+      # Not interpolated from the host: the host's value is a 127.0.0.1 URL,
+      # which inside a container points at the container itself.
+      - ANTHROPIC_BASE_URL=http://host.docker.internal:8787
+    extra_hosts:
+      # Required on Linux; a no-op on Docker Desktop, which defines it already.
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import httpx; r = httpx.get('http://localhost:8000/api/health'); assert r.status_code == 200",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  ui:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.ui
+    ports:
+      - "8501:8501"
+    environment:
+      - API_BASE_URL=http://api:8000
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
