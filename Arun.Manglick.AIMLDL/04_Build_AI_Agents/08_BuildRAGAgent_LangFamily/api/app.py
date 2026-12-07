@@ -59,6 +59,9 @@ def _answer_result_to_response(answer: AnswerResult) -> AnswerResponse:
             source=c.source,
             chunk_id=c.chunk_id,
             url=c.url,
+            start_char=c.start_char,
+            end_char=c.end_char,
+            doc_hash=c.doc_hash,
         )
         for c in answer.sources
     ]

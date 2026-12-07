@@ -13,6 +13,9 @@ class CitationResponse(BaseModel):
     source: str = ""
     chunk_id: str = ""
     url: str = ""
+    start_char: int | None = None
+    end_char: int | None = None
+    doc_hash: str = ""
 
 
 class AnswerResponse(BaseModel):

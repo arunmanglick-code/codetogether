@@ -4,7 +4,14 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from graph.state import AnswerResult, GradeResult, RetrievedDocument, WebResult
+from graph.state import (
+    AnswerResult,
+    GradeResult,
+    KBAnswerDraft,
+    KBClaim,
+    RetrievedDocument,
+    WebResult,
+)
 
 
 class _FakeResponse:
@@ -52,16 +59,43 @@ class _FailingLLM:
     def invoke(self, messages):
         raise RuntimeError("LLM unavailable")
 
+    def with_structured_output(self, schema, **kwargs):
+        return self
 
-def _make_kb_state(answer_text: str = "Answer [chunk-0]. Also [chunk-1]."):
+
+class _StructuredLLM:
+    """LLM whose structured output is a canned KBAnswerDraft."""
+
+    def __init__(self, draft: KBAnswerDraft):
+        self._draft = draft
+
+    def with_structured_output(self, schema, **kwargs):
+        draft = self._draft
+
+        class _Structured:
+            def invoke(self, messages):
+                return draft
+
+        return _Structured()
+
+
+CHUNK0_TEXT = "RAG stands for Retrieval-Augmented Generation, a technique that combines retrieval with generation."
+CHUNK1_TEXT = "It works by retrieving relevant documents and passing them to a language model."
+
+
+def _make_kb_state():
     return {
         "question": "What is RAG?",
         "retrieved_docs": [
-            RetrievedDocument(content="RAG is ...", source="doc.pdf", chunk_id="chunk-0"),
-            RetrievedDocument(content="It works ...", source="doc.pdf", chunk_id="chunk-1"),
+            RetrievedDocument(content=CHUNK0_TEXT, source="doc.pdf", chunk_id="chunk-0"),
+            RetrievedDocument(content=CHUNK1_TEXT, source="doc.pdf", chunk_id="chunk-1"),
         ],
         "kb_grade": GradeResult(score=0.85, decision="good", reason="relevant"),
     }
+
+
+def _claim(statement: str, chunk_id: str, quote: str) -> KBClaim:
+    return KBClaim(statement=statement, chunk_id=chunk_id, quote=quote)
 
 
 def _make_web_state():
@@ -78,24 +112,58 @@ class TestKBGenerator:
     def test_generates_answer_with_citations(self, monkeypatch):
         import agents.kb_generator as mod
 
-        monkeypatch.setattr(mod, "get_llm", lambda temperature=0.0: _FakeLLM(
-            "RAG stands for Retrieval-Augmented Generation [chunk-0]. It combines retrieval with generation [chunk-1]."
-        ))
+        draft = KBAnswerDraft(claims=[
+            _claim("RAG stands for Retrieval-Augmented Generation.", "chunk-0",
+                   "RAG stands for Retrieval-Augmented Generation"),
+            _claim("It combines retrieval with generation.", "chunk-0",
+                   "a technique that combines retrieval with generation"),
+            _claim("It passes retrieved documents to a language model.", "chunk-1",
+                   "retrieving relevant documents and passing them to a language model"),
+        ])
+        monkeypatch.setattr(mod, "get_llm", lambda temperature=0.0: _StructuredLLM(draft))
         result = mod.generate_kb_answer(_make_kb_state())
         answer: AnswerResult = result["answer"]
         assert answer.source_type == "kb"
-        assert len(answer.sources) == 2
+        assert len(answer.sources) == 3
         assert answer.confidence > 0.0
+        assert "[chunk-0]" in answer.answer and "[chunk-1]" in answer.answer
+        assert answer.limitations == ""
+        # Citation text is the SOURCE's wording, not the model's copy.
+        assert answer.sources[0].text == "RAG stands for Retrieval-Augmented Generation"
+
+    def test_citation_carries_document_anchor(self, monkeypatch):
+        import agents.kb_generator as mod
+
+        doc = RetrievedDocument(
+            content=CHUNK0_TEXT, source="doc.pdf", chunk_id="chunk-0",
+            start_char=100, end_char=100 + len(CHUNK0_TEXT), doc_hash="h1",
+        )
+        draft = KBAnswerDraft(claims=[
+            _claim("RAG stands for Retrieval-Augmented Generation.", "chunk-0",
+                   "RAG stands for Retrieval-Augmented Generation"),
+        ])
+        monkeypatch.setattr(mod, "get_llm", lambda temperature=0.0: _StructuredLLM(draft))
+        state = {"question": "q", "retrieved_docs": [doc],
+                 "kb_grade": GradeResult(score=0.9, decision="good", reason="ok")}
+        citation = mod.generate_kb_answer(state)["answer"].sources[0]
+        assert (citation.start_char, citation.end_char) == (100, 100 + len("RAG stands for Retrieval-Augmented Generation"))
+        assert citation.doc_hash == "h1"
 
     def test_orphan_references_noted_in_limitations(self, monkeypatch):
         import agents.kb_generator as mod
 
-        monkeypatch.setattr(mod, "get_llm", lambda temperature=0.0: _FakeLLM(
-            "Answer [chunk-0] and [nonexistent]."
-        ))
+        draft = KBAnswerDraft(claims=[
+            _claim("RAG stands for Retrieval-Augmented Generation.", "chunk-0",
+                   "RAG stands for Retrieval-Augmented Generation"),
+            _claim("An unsupported claim.", "nonexistent", "some quote that is long enough"),
+        ])
+        monkeypatch.setattr(mod, "get_llm", lambda temperature=0.0: _StructuredLLM(draft))
         result = mod.generate_kb_answer(_make_kb_state())
         answer: AnswerResult = result["answer"]
         assert "nonexistent" in answer.limitations
+        # The dropped claim is gone from the text, not merely mentioned.
+        assert "unsupported claim" not in answer.answer
+        assert len(answer.sources) == 1
 
     def test_llm_failure_returns_error_answer(self, monkeypatch):
         import agents.kb_generator as mod
@@ -110,7 +178,8 @@ class TestKBGenerator:
     def test_no_docs_produces_zero_citations(self, monkeypatch):
         import agents.kb_generator as mod
 
-        monkeypatch.setattr(mod, "get_llm", lambda temperature=0.0: _FakeLLM("No evidence found."))
+        # No docs: must abstain without even calling the model.
+        monkeypatch.setattr(mod, "get_llm", lambda temperature=0.0: _FailingLLM())
         state = {"question": "test", "retrieved_docs": [], "kb_grade": None}
         result = mod.generate_kb_answer(state)
         assert result["answer"].sources == []
@@ -202,21 +271,10 @@ class TestThinkingBlockContent:
     string. Citation parsing runs `re.findall` over the answer, so a list reaches
     it as `expected string or bytes-like object, got 'list'` — swallowed by the
     generators' except-clause into a confidence-0.1 stub.
+
+    (The KB generator no longer parses free text: it takes structured output, so
+    there is no content-block string to mishandle on that path.)
     """
-
-    def test_kb_generator_handles_block_list(self, monkeypatch):
-        monkeypatch.setattr(
-            "agents.kb_generator.get_llm",
-            lambda **kw: _ThinkingBlockLLM("Answer [chunk-0]."),
-        )
-        from agents.kb_generator import generate_kb_answer
-
-        result = generate_kb_answer(_make_kb_state())
-        answer: AnswerResult = result["answer"]
-        assert answer.answer == "Answer [chunk-0]."
-        assert "Unable to generate" not in answer.answer
-        assert len(answer.sources) == 1
-        assert answer.sources[0].chunk_id == "chunk-0"
 
     def test_web_generator_handles_block_list(self, monkeypatch):
         monkeypatch.setattr(
