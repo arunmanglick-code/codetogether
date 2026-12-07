@@ -21,6 +21,9 @@ class RetrievedDocument(BaseModel):
     section: str = ""
     chunk_id: str = ""
     score: float = 0.0
+    start_char: int | None = None
+    end_char: int | None = None
+    doc_hash: str = ""
     metadata: dict[str, Any] = Field(default_factory=dict)
 
 
@@ -39,10 +42,31 @@ class GradeResult(BaseModel):
 
 
 class Citation(BaseModel):
+    # For KB citations `text` is the verbatim passage copied from the source
+    # (not the model's version of it), and start_char/end_char/doc_hash anchor
+    # it in the source document so it can be re-resolved after a re-split.
     text: str = ""
     source: str = ""
     chunk_id: str = ""
     url: str = ""
+    start_char: int | None = None
+    end_char: int | None = None
+    doc_hash: str = ""
+
+
+class KBClaim(BaseModel):
+    """One atomic claim the model makes, with the evidence it relies on."""
+
+    statement: str = Field(description="A single factual claim, in the answer's own words.")
+    chunk_id: str = Field(description="The label of the ONE evidence chunk supporting it, without brackets.")
+    quote: str = Field(description="A contiguous passage copied verbatim from that chunk that supports the claim.")
+
+
+class KBAnswerDraft(BaseModel):
+    """Structured KB answer as emitted by the model, before any verification."""
+
+    claims: list[KBClaim] = Field(default_factory=list)
+    limitations: str = Field(default="", description="What the evidence does not cover.")
 
 
 class AnswerResult(BaseModel):

@@ -33,6 +33,14 @@ class VectorStoreAdapter:
         index = self._get_index()
         vectors = []
         for chunk, embedding in zip(chunks, embeddings):
+            # Pinecone metadata cannot hold None, so anchors are added only
+            # when they exist. They go last so loader metadata can't shadow them.
+            anchor: dict[str, Any] = {}
+            if chunk.start_char is not None and chunk.end_char is not None:
+                anchor["start_char"] = chunk.start_char
+                anchor["end_char"] = chunk.end_char
+            if chunk.doc_hash:
+                anchor["doc_hash"] = chunk.doc_hash
             vectors.append(
                 {
                     "id": chunk.chunk_id,
@@ -47,6 +55,7 @@ class VectorStoreAdapter:
                             for k, v in chunk.metadata.items()
                             if isinstance(v, (str, int, float, bool))
                         },
+                        **anchor,
                     },
                 }
             )
@@ -81,11 +90,17 @@ class VectorStoreAdapter:
         documents: list[RetrievedDocument] = []
         for match in results.get("matches", []):
             meta = match.get("metadata", {})
+            # Pinecone returns numbers as floats.
+            start = meta.get("start_char")
+            end = meta.get("end_char")
             documents.append(
                 RetrievedDocument(
                     content=meta.get("content", ""),
                     source=meta.get("source", ""),
                     doc_type=meta.get("doc_type", ""),
+                    start_char=int(start) if start is not None else None,
+                    end_char=int(end) if end is not None else None,
+                    doc_hash=meta.get("doc_hash", ""),
                     chunk_id=match.get("id", ""),
                     score=match.get("score", 0.0),
                     metadata=meta,
